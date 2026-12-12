@@ -8,12 +8,17 @@ i8*** i16 i16* i16** i32 i32* i32** i64 i64* i64** any YES NO ZERO -ZERO
 ONE -ONE SymTab begin end $ ? short equ global var str const globals
 array table symTab inline tailcall define struct $Nil $T $Link drop)
 
+(local) (*Ptr32 ptr32 size_t ssize_t ulong)
+
 (import pico llvm symbols local T NIL load use setq prog */ ** >> char hex)
 
 (de quiche ()
    (on *Quiche) )
 
-(export quiche)
+(de ptr32 ()
+   (on *Ptr32) )
+
+(export quiche ptr32)
 
 ### Cross-compiler private ###
 (symbols 'cross 'llvm 'pico)
@@ -32,12 +37,19 @@ End Safe *Safe)
 (de llvm~patch Lst
    (setq *Patch Lst) )
 
+(de llvm~lfs Lst
+   (when *Ptr32
+      (for X Lst
+         (put X 'lfs (pack X 64)) ) ) )
+
 (off *Map *Map2)
 
 (de *Err
    (and *Dbg (symbols '(cross llvm pico))) )
 
 (de *Call . "call")
+
+(de *Words size_t ssize_t ulong)
 
 (de putMap (Sym N)
    (let F (file)
@@ -215,6 +227,7 @@ End Safe *Safe)
       ((== 'any Typ) 'i64)
       ((== null Typ) 'i8*)
       ((pair Typ) (func pico~@))
+      ((memq Typ *Words) (if *Ptr32 'i32 'i64))
       (T Typ) ) )
 
 (de func (Lst)
@@ -223,6 +236,26 @@ End Safe *Safe)
       "("
       (glue "," (mapcar type (cdr Lst)))
       ")*" ) )
+
+(de toC (Typ X)
+   (cond
+      ((not (and *Ptr32 (memq Typ *Words))) X)
+      ((num? X) (min X 4294967295))
+      (T
+         (when (== 'size_t Typ)
+            (ssa (inc '*Ssa) "icmp ult i64 " X ", 4294967295")
+            (ssa (inc '*Ssa) "select i1 %" (dec *Ssa) ", i64 " X ", i64 4294967295")
+            (setq X (pack "%" *Ssa)) )
+         (ssa (inc '*Ssa) "trunc i64 " X " to i32")
+         (pack "%" *Ssa) ) ) )
+
+(de fromC (Typ X)
+   (cond
+      ((not (memq Typ *Words)) (def X Typ))
+      ((not *Ptr32) (def (name X) 'i64))
+      (T
+         (ssa (inc '*Ssa) (if (== 'ssize_t Typ) "sext" "zext") " i32 " X " to i64")
+         (def (pack "%" *Ssa) 'i64) ) ) )
 
 (de ptr (Typ)
    (or
@@ -338,16 +371,21 @@ End Safe *Safe)
                (prin C) ) )
          (prinl "\\00\"") ) ) )
 
+(de addr pico~@
+   (prin (if *Ptr32 "  i64 bitcast (<2 x i32> <i32 ptrtoint (" "  i64 ptrtoint ("))
+   (pass prin)
+   (prin (if *Ptr32 " to i32), i32 0> to i64)" " to i64)")) )
+
 (de const (Val Var)
    (cond
       ((pre? "_" Val)
          (ifn Var
-            (prin
-               "  i64 ptrtoint (i8* getelementptr (i8, i8* bitcast "
+            (addr
+               "i8* getelementptr (i8, i8* bitcast "
                (if (pre? "__" Val) "(i64(i64,i64)*" "(i64(i64)*")
                " @"
                Val
-               " to i8*), i32 2) to i64)" )
+               " to i8*), i32 2)" )
             (prin "  i64 " (short (length (val Var))))
             (push Var
                (text
@@ -356,14 +394,14 @@ End Safe *Safe)
                   Val ) ) ) )
       ((pre? "$" Val)
          (if (; Val offset)
-            (prin
-               "  i64 ptrtoint (i8* getelementptr (i8, i8* bitcast (["
+            (addr
+               "i8* getelementptr (i8, i8* bitcast (["
                (; Val table length)
                " x i64]* @"
                (; Val table)
                " to i8*), i32 "
                pico~@
-               ") to i64)" )
+               ")" )
             (prin Val) ) )
       (T
          (prin "  i64 " (eval Val)) ) ) )
@@ -388,9 +426,10 @@ End Safe *Safe)
                (T
                   (prinl *Shared " [")
                   (for (I . X) Lst
-                     (prinl
-                        "  " Typ " " (eval X)
-                        (unless (== I Len) ",") ) )
+                     (if (== 'i64 Typ)
+                        (const X)
+                        (prin "  " Typ " " (eval X)) )
+                     (prinl (unless (== I Len) ",")) )
                   (prinl "]") ) ) ) ) ) )
 
 (de table Args
@@ -438,15 +477,13 @@ End Safe *Safe)
                   ((caddr Lst) (const (cadr Lst)))
                   ((pair Typ)
                      (if (sub? "*" Typ)
-                        (prin "  i64 ptrtoint" " (" (cadr Lst) " " (caddr Lst) " to i64)")
+                        (addr (cadr Lst) " " (caddr Lst))
                         (prin "  i64 " (caddr Lst)) ) )
                   (NIL
-                     (prin
-                        "  i64 ptrtoint ("
+                     (addr
                         (func pico~@)
                         (if (== null (caddr Lst)) " " " @")
-                        (caddr Lst)
-                        " to i64)" ) ) )
+                        (caddr Lst) ) ) )
                (prinl (unless (== Lst (last Args)) ",")) ) ) ) )
    (unless *Shared
       (prinl "], align 8") ) )
@@ -499,12 +536,13 @@ End Safe *Safe)
                   ((cdr Name)
                      (prinl "  i64 " (car Name) ",") )
                   (NIL
-                     (prinl
-                        "  i64 ptrtoint (i8* getelementptr (i8, i8* bitcast ([" (; Table length) " x i64]* @"
+                     (addr
+                        "i8* getelementptr (i8, i8* bitcast ([" (; Table length) " x i64]* @"
                         Table
                         " to i8*), i32 "
                         (+ I 16 4)
-                        ") to i64)," ) ) )
+                        ")" )
+                     (prinl ",") ) )
                (if *Quiche
                   (const (caddr Lst) '*JumpTab)  # Value
                   (const (caddr Lst)) )
@@ -573,7 +611,7 @@ End Safe *Safe)
                   (=: noreturn T)
                   void ) )
             (cond
-               (Ext (prin "declare " *Ret " @" Sym "("))
+               (Ext (prin "declare " *Ret " @" (or (: lfs) Sym) "("))
                (Body
                   (putMap Sym)
                   (prin "define " *Ret " @" Sym "(") ) )
@@ -592,9 +630,9 @@ End Safe *Safe)
                      'any 'i64 ) )
                (=: sign (cons *Ret (: args)))
                (when (or Ext Body)
-                  (prin (car (: args)))
+                  (prin (type (car (: args))))
                   (for A (cdr (: args))
-                     (prin ", " A) ) ) )
+                     (prin ", " (type A)) ) ) )
             (cond
                (Ext (prinl ")"))
                (Body (prinl ") align 8 {")) )
@@ -603,12 +641,12 @@ End Safe *Safe)
                   (make
                      (link 'let 'A
                         (list 'mapcar
-                           ''((Typ) (pack Typ " " (next)))
+                           ''((Typ) (pack (type Typ) " " (toC Typ (next))))
                            (lit (: args)) ) )
                      (link '(log))
                      (let L
                         (list
-                           '*Call " " (lit *Ret) " @" (lit Sym)
+                           '*Call " " (lit *Ret) " @" (lit (or (: lfs) Sym))
                            "(" '(glue ", " A) ")" )
                         (link
                            (if (== void *Ret)
@@ -619,12 +657,14 @@ End Safe *Safe)
                         (link
                            (or
                               (== void *Ret)
-                              (list 'def '(pack "%" *Ssa) (lit Ret)) ) ) ) ) ) ) )
+                              (list 'fromC (lit Ret) '(pack "%" *Ssa)) ) ) ) ) ) ) )
          (when Body
             (let (*Lbl 1  *Log T)
                (for X
                   (make
                      (label *Lbl)
+                     (for A Args
+                        (and (pair A) (set (cdr A) (fromC (car A) (val (cdr A))))) )
                      (let? R (run Body)
                         (and *Safe (drop *Safe))
                         (if (== void *Ret)

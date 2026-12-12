@@ -157,16 +157,22 @@ _getStdin _putStdout)
    (exit 127) )
 
 # Memory
-(local) (alloc heapAlloc)
+(local) (alloc alloc16 heapAlloc)
 
 (de i8* alloc ((i8* . Ptr) (i64 . Siz))
    (unless (realloc Ptr Siz)   # Reallocate pointer
       (giveup ($ "No memory")) )
    @ )
 
+(de i8* alloc16 ((i64 . Siz))
+   (let P (b8* 1)
+      (when (posix_memalign P 16 Siz)
+         (giveup ($ "No memory")) )
+      (val P) ) )
+
 (de void heapAlloc ()
    (let
-      (H (any (alloc null (* 8 (inc HEAP))))
+      (H (any (alloc16 (* 8 (inc HEAP))))
          P (ofs H HEAP)
          A (val $Avail) )
       (set P (val $Heaps)  $Heaps H)
@@ -1576,94 +1582,94 @@ atomErr pairErr lstErr varErr itemErr protErr lockErr forkErr symNspErr)
          (set P (ofs P 3)) )
       (xCnt 0 (evList Exe)) ) )
 
-(de _Cb1 (A B C D E)
+(de _Cb1 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 2 $Lisp) A B C D E) )
 
-(de _Cb2 (A B C D E)
+(de _Cb2 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 4 $Lisp) A B C D E) )
 
-(de _Cb3 (A B C D E)
+(de _Cb3 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 6 $Lisp) A B C D E) )
 
-(de _Cb4 (A B C D E)
+(de _Cb4 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 8 $Lisp) A B C D E) )
 
-(de _Cb5 (A B C D E)
+(de _Cb5 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 10 $Lisp) A B C D E) )
 
-(de _Cb6 (A B C D E)
+(de _Cb6 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 12 $Lisp) A B C D E) )
 
-(de _Cb7 (A B C D E)
+(de _Cb7 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 14 $Lisp) A B C D E) )
 
-(de _Cb8 (A B C D E)
+(de _Cb8 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 16 $Lisp) A B C D E) )
 
-(de _Cb9 (A B C D E)
+(de _Cb9 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 18 $Lisp) A B C D E) )
 
-(de _Cb10 (A B C D E)
+(de _Cb10 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 20 $Lisp) A B C D E) )
 
-(de _Cb11 (A B C D E)
+(de _Cb11 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 22 $Lisp) A B C D E) )
 
-(de _Cb12 (A B C D E)
+(de _Cb12 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 24 $Lisp) A B C D E) )
 
-(de _Cb13 (A B C D E)
+(de _Cb13 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 26 $Lisp) A B C D E) )
 
-(de _Cb14 (A B C D E)
+(de _Cb14 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 28 $Lisp) A B C D E) )
 
-(de _Cb15 (A B C D E)
+(de _Cb15 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 30 $Lisp) A B C D E) )
 
-(de _Cb16 (A B C D E)
+(de _Cb16 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 32 $Lisp) A B C D E) )
 
-(de _Cb17 (A B C D E)
+(de _Cb17 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 34 $Lisp) A B C D E) )
 
-(de _Cb18 (A B C D E)
+(de _Cb18 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 36 $Lisp) A B C D E) )
 
-(de _Cb19 (A B C D E)
+(de _Cb19 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 38 $Lisp) A B C D E) )
 
-(de _Cb20 (A B C D E)
+(de _Cb20 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 40 $Lisp) A B C D E) )
 
-(de _Cb21 (A B C D E)
+(de _Cb21 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 42 $Lisp) A B C D E) )
 
-(de _Cb22 (A B C D E)
+(de _Cb22 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 44 $Lisp) A B C D E) )
 
-(de _Cb23 (A B C D E)
+(de _Cb23 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 46 $Lisp) A B C D E) )
 
-(de _Cb24 (A B C D E)
+(de _Cb24 ((ulong . A) (ulong . B) (ulong . C) (ulong . D) (ulong . E))
    (cbl (val 48 $Lisp) A B C D E) )
 
 # (lisp 'sym ['fun]) -> num
 (de _Lisp (Exe)
    (let (X (cdr Exe)  Y (evSym X))
-      (let (P $Lisp  Q (i8** (cbFuns)))
+      (let (P $Lisp  Q (i64* (cbFuns)))
          (loop  # Search for tag 'sym'
             (? (== Y (val P)))  # Found
             (setq P (ofs P 2)  Q (ofs Q 1))
             (? (> P $LispEnd)  # Not found
-               (setq P $Lisp  Q (i8** (cbFuns)))
+               (setq P $Lisp  Q (i64* (cbFuns)))
                (until (nil? (val 2 P))  # Search for empty slot
                   (setq P (ofs P 2)  Q (ofs Q 1))
                   (when (> P $LispEnd)
                      (err Exe 0 ($ "Too many callbacks") null) ) )
                (set P Y) ) )
          (set 2 P (eval (cadr X)))  # Eval 'fun'
-         (box64 (i64 (val Q))) ) ) )
+         (box64 (val Q)) ) ) )
 
 # (args) -> flg
 (de _Args (Exe)
