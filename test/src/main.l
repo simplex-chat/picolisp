@@ -360,6 +360,8 @@
 
 
 ### lisp ###
+# The bignum branch of 'lisp' stays uncovered: cbFuns code addresses
+# carry no tag, and a call through a tagged code pointer faults
 (let P (native "@" "malloc" 'P 3)
    (for N 24
       (byte P 3)
